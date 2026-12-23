@@ -25,7 +25,7 @@ nav{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
 nav button{all:unset;cursor:pointer;padding:6px 13px;border-radius:8px;font-weight:600;font-size:13.5px;color:rgba(255,255,255,.66);white-space:nowrap}
 nav button:hover{color:#fff}nav button[aria-selected=true]{background:rgba(255,255,255,.14);color:#fff}
 nav .n{font-weight:600;font-size:11px;margin-left:5px;background:rgba(255,255,255,.14);border-radius:999px;padding:0 6px}
-.icon{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:rgba(255,255,255,.75)}.icon[hidden]{display:none}.icon:hover{background:rgba(255,255,255,.12)}.icon.sy-ok{color:#8ce99a}.icon.sy-busy,.icon.sy-wait{color:#ffd43b}.icon.sy-err{color:#ff8787}
+.icon{all:unset;cursor:pointer;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:rgba(255,255,255,.75)}.icon[hidden]{display:none}.icon:hover{background:rgba(255,255,255,.12)}.icon.sy-ok{color:#8ce99a}.icon.sy-ro{color:#ffd43b}.icon.sy-busy{opacity:.55}.icon.sy-err,.icon.sy-auth{color:#ff8787}
 main{padding:18px 0 70px}
 .view{display:none}.view.on{display:block}
 /* controls */
@@ -843,6 +843,12 @@ document.addEventListener('click',e=>{const t=e.target;let b;
   if(b=t.closest('[data-owc]')){if(b.dataset.owc==='only')OW.only=!OW.only;else OW.has=!OW.has;b.setAttribute('aria-pressed',b.dataset.owc==='only'?OW.only:!OW.has);OW.undo=null;return ownList()}
   if(b=t.closest('[data-owall]')){const r=b.dataset.owall,on=b.dataset.on==='1',a=(drawOwn.G||{})[r]||[];OW.undo={own:JSON.stringify(S.own),msg:`${r||'기타'} ${a.length}개를 ${on?'보유로 표시':'보유 해제'}했습니다`};a.forEach(x=>{const m=S.own[x.id[0]];if(on)m[x.id]=m[x.id]||ownDef(x);else delete m[x.id]});OWNV++;save();OW.dirty=true;return ownList()}
   if(b=t.closest('[data-owundo]')){if(OW.undo){S.own=JSON.parse(OW.undo.own);OW.undo=null;OWNV++;save();OW.dirty=true;ownList()}return}
+  if(b=t.closest('#sync'))return syOpen();
+  if(b=t.closest('[data-syclose]'))return $('sydlg').close();
+  if(b=t.closest('[data-synow]'))return syPull();
+  if(b=t.closest('[data-sydel]')){try{localStorage.removeItem(TK)}catch(e){}SY.sha='';syUI('ro');return syOpen()}
+  if(b=t.closest('[data-sysave]')){const v=$('sytok').value.trim();if(v){try{localStorage.setItem(TK,v)}catch(e){}SY.sha=''}if(!syTok())return toast('토큰을 넣어 주세요');$('sytok').value='';syPull().then(()=>{if(SY.k==='ok')syPush().then(()=>{if(SY.k==='ok'){toast('이 기기에서 올릴 수 있습니다');syOpen()}})});return}
+  if(t===$('sydlg'))return $('sydlg').close();
   if(b=t.closest('[data-owexp]')){const txt=JSON.stringify({own:S.own,ml:S.ml,team:S.team},null,1);
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='gget-roster.json';a.click();return toast('보유 현황을 파일로 저장했습니다')}
   if(b=t.closest('[data-owimp]'))return document.querySelector('[data-owfile]').click();
