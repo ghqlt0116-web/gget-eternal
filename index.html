@@ -178,10 +178,13 @@ const b64e=s=>{const b=new TextEncoder().encode(s);let o='';for(let i=0;i<b.leng
 const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
 const syAPI=()=>`https://api.github.com/repos/${GH.o}/${GH.r}/contents/${GH.f}`,syHead=()=>({Authorization:'Bearer '+syTok(),Accept:'application/vnd.github+json'});
 function syUI(k){SY.k=k;SY.msg=SYMSG[k]||'';const b=$('sync');if(b){b.hidden=!GH;b.className='icon sy-'+k;b.title=SY.msg}const m=$('symsg');if(m)m.textContent=SY.msg}
-async function syGet(){
-  if(syTok()){const r=await fetch(syAPI()+'?ref='+GH.b,{headers:syHead(),cache:'no-store'});if(r.status===404){SY.sha='';return null}
-    if(r.status===401||r.status===403)throw{auth:1};if(!r.ok)throw{};const j=await r.json();SY.sha=j.sha;try{return JSON.parse(b64d(j.content))}catch(e){return null}}
-  const r=await fetch(`https://raw.githubusercontent.com/${GH.o}/${GH.r}/${GH.b}/${GH.f}?t=${Date.now()}`,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw{};try{return await r.json()}catch(e){return null}}
+async function syGet(){const tok=syTok();
+  let r=await fetch(syAPI()+'?ref='+GH.b,{headers:tok?syHead():{Accept:'application/vnd.github+json'},cache:'no-store'});
+  if(r.status===404){SY.sha='';return null}
+  if(tok&&(r.status===401||r.status===403))throw{auth:1};
+  if(r.ok){const j=await r.json();SY.sha=j.sha;try{return JSON.parse(b64d(j.content))}catch(e){return null}}
+  if(tok)throw{};
+  r=await fetch(`https://raw.githubusercontent.com/${GH.o}/${GH.r}/${GH.b}/${GH.f}`,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw{};try{return await r.json()}catch(e){return null}}
 function syAdopt(d){adopt(d);S.ts=d.ts||0;SY.last=syStr();if(typeof OWNV==='number')OWNV++;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
   const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&!a.closest('#sydlg'))SY.pend=true;else refresh();toast('다른 기기에서 바꾼 내용을 불러왔습니다')}
 async function syPull(first){if(!GH)return;if(SY.busy){return}SY.busy=true;syUI('busy');
@@ -199,7 +202,7 @@ async function syPush(){if(!GH||!SY.ready||!syTok())return;if(SY.busy){SY.dirty=
 function syOpen(){const d=$('sydlg'),has=!!syTok();d.innerHTML=`<div style="padding:18px 18px 14px"><h3 style="margin:0 0 8px;font-size:16px">기기 간 동기화</h3>
   <p id="symsg" style="margin:0 0 10px;font-weight:700">${esc(SY.msg)}</p>
   <p class="sub" style="margin:0 0 10px">보유 현황·편성·리그 설정·비교함이 이 페이지의 GitHub 저장소 <b>${esc(GH.o)}/${esc(GH.r)}</b>의 data 브랜치에 저장됩니다. 공개 저장소라 그 내용은 누구나 볼 수 있습니다.</p>
-  <p class="sub" style="margin:0 0 10px">불러오기는 토큰 없이 됩니다(최대 5분 늦게 보일 수 있음). 이 기기에서 바꾼 내용을 올리려면, 그 저장소 하나에만 「Contents: Read and write」 권한을 준 토큰을 기기마다 한 번 넣습니다. 토큰은 이 기기의 브라우저에만 저장됩니다.</p>
+  <p class="sub" style="margin:0 0 10px">불러오기는 토큰 없이 됩니다(1~5분 늦게 보일 수 있음). 이 기기에서 바꾼 내용을 올리려면, 그 저장소 하나에만 「Contents: Read and write」 권한을 준 토큰을 기기마다 한 번 넣습니다. 토큰은 이 기기의 브라우저에만 저장됩니다.</p>
   <input type="password" id="sytok" autocomplete="off" placeholder="${has?'토큰 저장됨 · 바꾸려면 새 토큰 입력':'github_pat_…'}" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)">
   <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn pri" data-sysave>저장하고 동기화</button><button class="btn" data-synow>지금 불러오기</button>${has?'<button class="btn" data-sydel>토큰 지우기</button>':''}<button class="btn" data-syclose style="margin-left:auto">닫기</button></div>
   <p class="sub" style="margin:12px 0 0"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub에서 토큰 만들기</a></p></div>`;if(!d.open)d.showModal()}
