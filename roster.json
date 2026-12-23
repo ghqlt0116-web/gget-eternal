@@ -1,3 +1,59 @@
 {
- "ts": 0
+ "ts": 1798016763900,
+ "own": {
+  "u": {},
+  "c": {},
+  "s": {},
+  "p": {}
+ },
+ "ml": {
+  "season": "",
+  "main": [],
+  "sub": [],
+  "pct": 50,
+  "pct2": 20,
+  "terr": "",
+  "style": "bal",
+  "pool": "all",
+  "parts": true
+ },
+ "team": {
+  "sup": "",
+  "stg": 3,
+  "slots": [
+   {
+    "u": "",
+    "c": "",
+    "op": null
+   },
+   {
+    "u": "",
+    "c": "",
+    "op": null
+   },
+   {
+    "u": "",
+    "c": "",
+    "op": null
+   },
+   {
+    "u": "",
+    "c": "",
+    "op": null
+   },
+   {
+    "u": "",
+    "c": "",
+    "op": null
+   }
+  ]
+ },
+ "cmp": [],
+ "opt": {
+  "ul": 4,
+  "sit": false,
+  "act": false,
+  "own": false,
+  "ml": false
+ }
 }
