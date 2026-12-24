@@ -181,7 +181,7 @@ const rng=s=>{const m=String(s||'').match(/(\d+)\s*-\s*(\d+)/);if(m)return[+m[1]
 
 /* ================= state ================= */
 const LS='gget-db-v2';
-const OPT0={ul:4,sit:false,act:false,own:false,ml:false},ML0={season:'',main:[],sub:[],pct:50,pct2:20,terr:'',style:'bal',pool:'all',parts:true};
+const OPT0={ul:4,sit:false,act:false,own:false,ml:false},ML0={season:'',main:[],sub:[],pct:50,pct2:20,terr:'',style:'bal',pool:'all',parts:true,pin:[]};
 let S={tab:'team',theme:'',cmp:[],opt:Object.assign({},OPT0),team:{sup:'',stg:3,slots:[{},{},{},{},{}]},own:{u:{},c:{},s:{},p:{}},ml:Object.assign({},ML0)};
 const LVK={c:0.18};
 const GROWNOTE='유닛 레벨은 공개된 LV1·최대 레벨 수치에서 역산한 계수(LV60 이상에서 레벨당 일정, LV100 = LV1의 7.2배)로 환산합니다. SSP화 확장 LV은 레벨당 약 +0.37%, ULT 개조는 레벨당 약 +0.5%, 무장 레벨은 레벨당 POWER +5%로 넣습니다. 파일럿 레벨별 능력치는 공식을 찾지 못해 LV 1을 최대치의 18%로 두고 직선으로 환산한 추정값이고, 서포터는 최대 레벨로 가정합니다.';
@@ -773,14 +773,19 @@ function mlRun(){const M=S.ml,own=M.pool==='own',st=STYLES[M.style]||STYLES.bal,
   /* 2) per supporter: greedy fill of the style's role slots, supporter effect as a per-unit factor */
   const SORT={};['A','C','S','T'].forEach(r=>SORT[r]=P.filter(p=>p.n[r]>0).sort((x,y)=>y.n[r]-x.n[r]));
   const aMin={},hMin={};P.forEach(p=>{const i=p.u.id;if(!(aMin[i]<=p.a0))aMin[i]=p.a0;if(!(hMin[i]<=p.h0))hMin[i]=p.h0});
+  const pins=(M.pin||[]).filter(id=>BY[id]),PIN={};pins.forEach(id=>PIN[id]=P.filter(p=>p.u.id===id||p.c.id===id));res.miss=pins.filter(id=>!PIN[id].length);
   const pick=(s)=>{const fa={},ft={};let BA=1,BT=1;if(s){const stg=own&&S.own.s[s.id]?S.own.s[s.id].stg??3:3,sr=s.st?s.st[Math.min(stg,s.st.length-1)]:null;
       for(const u of us){if(aMin[u.id]==null)continue;const k=match(s,u),L=(k?(pct(s,k,stg)||0):0)/100;fa[u.id]=[L,sr?sr[1]:0];ft[u.id]=[L,sr?sr[0]:0];BA=Math.max(BA,(1+L+(sr?sr[1]:0)/Math.max(1,aMin[u.id]))**1.6);BT=Math.max(BT,(1+L+(sr?sr[0]:0)/Math.max(1,hMin[u.id]))*(1+L)**1.6)}}
-    const usedU=new Set(),usedC=new Set(),deck=[];let tot=0;
-    for(const role of st.roles){let b=null,bs=0;const bound=role==='T'?BT:BA;
-      for(const p of SORT[role]){let v=p.n[role];if(v*bound<=bs)break;if(usedU.has(p.u.id)||usedC.has(p.c.id))continue;
-        if(s){const a=fa[p.u.id],t=ft[p.u.id];v*=role==='T'?(1+(p.bh*t[0]+t[1])/Math.max(1,p.h0))*(1+t[0])**1.6:(1+(p.b0*a[0]+a[1])/Math.max(1,p.a0))**1.6}
+    const usedU=new Set(),usedC=new Set(),deck=[],roles=[...st.roles];let tot=0;
+    const val=(p,role)=>{let v=p.n[role];if(s){const a=fa[p.u.id],t=ft[p.u.id];v*=role==='T'?(1+(p.bh*t[0]+t[1])/Math.max(1,p.h0))*(1+t[0])**1.6:(1+(p.b0*a[0]+a[1])/Math.max(1,p.a0))**1.6}return v};
+    for(const id of pins){if(usedU.has(id)||usedC.has(id)||!roles.length)continue;let b=null,bs=-1,br='';
+      for(const p of PIN[id]){if(usedU.has(p.u.id)||usedC.has(p.c.id))continue;for(const role of new Set(roles)){const v=val(p,role);if(v>bs){bs=v;b=p;br=role}}}
+      if(!b)continue;roles.splice(roles.indexOf(br),1);usedU.add(b.u.id);usedC.add(b.c.id);deck.push({u:b.u,c:b.c,role:br,pin:id});tot+=bs}
+    for(const role of roles){let b=null,bs=0;const bound=role==='T'?BT:BA;
+      for(const p of SORT[role]){if(p.n[role]*bound<=bs)break;if(usedU.has(p.u.id)||usedC.has(p.c.id))continue;const v=val(p,role);
         if(v>bs){bs=v;b=p}}
       if(!b)continue;usedU.add(b.u.id);usedC.add(b.c.id);deck.push({u:b.u,c:b.c,role});tot+=bs}
+    deck.sort((a,b)=>st.roles.indexOf(a.role)-st.roles.indexOf(b.role));
     return{s,deck,tot}};
   let cand=(ss.length?ss:[null]).map(pick).filter(d=>d.deck.length).sort((a,b)=>b.tot-a.tot).slice(0,10);
   /* 3) exact re-evaluation with the supporter and the team; option parts only for the decks that stay on screen */
@@ -796,6 +801,8 @@ function mlRun(){const M=S.ml,own=M.pool==='own',st=STYLES[M.style]||STYLES.bal,
   if(M.parts&&PARTS.length){cand.forEach(d=>evalDeck(d,true));cand.sort((a,b)=>b.score-a.score)}
   res.decks=cand;res.ms=Date.now()-t0;return MLR=res}
 const mlKey=()=>JSON.stringify([S.ml,S.opt.sit,S.opt.act,S.opt.ul,OWNV]);
+function mlPinList(){if(mlPinList.L)return mlPinList.L;const src=[...U.filter(u=>u.st),...CH.filter(c=>c.cs)],cnt={};src.forEach(x=>cnt[x.n]=(cnt[x.n]||0)+1);const seen={};
+  return mlPinList.L=src.map(x=>{let l=cnt[x.n]>1?`${x.n} · ${x.r||''}${x.id[0]==='c'?' 캐릭터':''}`:x.n;if(seen[l])l+=' '+x.id;seen[l]=1;return[l,x.id]}).sort((a,b)=>a[0].localeCompare(b[0],'ko'))}
 function mlSeason(v){const M=S.ml,s=SEASONS.find(x=>String(x.n)===String(v));M.season=v;if(s){M.main=[...s.main];M.sub=[...(s.sub||[])];M.terr=s.terr||'';M.pct=s.pct||50;M.pct2=s.pct2||20}}
 function drawML(){const M=S.ml;if(!MLR||MLR.key!==mlKey())mlRun();const R=MLR,st=STYLES[M.style]||STYLES.bal;
   const tagSel=(k,ph)=>`<select data-mladd="${k}" style="max-width:170px"><option value="">${ph} +</option>${BTAGS.map(t=>`<option>${esc(t)}</option>`).join('')}</select>`;
@@ -806,7 +813,7 @@ function drawML(){const M=S.ml;if(!MLR||MLR.key!==mlKey())mlRun();const R=MLR,st
       <button class="btn pri" data-mluse="${i}" style="margin-left:auto">편성 탭으로 보내기</button></div>
      <dl class="kpi k4"><div><dt>공격 대미지 합</dt><dd>${fmt(d.sumA)}</dd></div><div><dt>반격 대미지 합</dt><dd>${fmt(d.sumC)}</dd></div><div><dt>지원 공격 합</dt><dd>${fmt(d.sumS)}</dd></div><div><dt>버팀 횟수 합</dt><dd>${f1(d.sumT)}</dd></div></dl>
      <div class="tw"><table><thead><tr><th>역할</th><th>유닛</th><th>파일럿</th><th>옵션 파츠</th><th class="num">공격</th><th class="num">반격</th><th class="num">지원</th><th class="num">버팀</th><th class="num">HP</th><th class="num">행동치</th></tr></thead><tbody>${d.deck.map(x=>{const r=x.v.rA,no=r.checks.filter(k=>k.st==='no').length;
-       return `<tr><td><span class="b role${x.role}">${ROLEL[x.role]}</span></td><td><button class="link" data-open="${x.u.id}">${esc(x.u.n)}</button> ${bz(x)}<div class="sub">${x.u.r||''} ${x.u.ty||''}${r.k?` · 리더 +${r.lead}%`:' · <span class="no">리더 대상 아님</span>'}${r.est?' · 수치 추정':''}${terrOf(x.u)==='△'?' · 지형 △':''}</div></td>
+       return `<tr><td><span class="b role${x.role}">${ROLEL[x.role]}</span>${x.pin?'<div class="sub">중심</div>':''}</td><td><button class="link" data-open="${x.u.id}">${esc(x.u.n)}</button> ${bz(x)}<div class="sub">${x.u.r||''} ${x.u.ty||''}${r.k?` · 리더 +${r.lead}%`:' · <span class="no">리더 대상 아님</span>'}${r.est?' · 수치 추정':''}${terrOf(x.u)==='△'?' · 지형 △':''}</div></td>
         <td><button class="link" data-open="${x.c.id}">${esc(x.c.n)}</button><div class="sub">${x.c.ty||''} · 찬스 ${actN(x.c,0)} · 지원공 ${actN(x.c,1)} · 지원방 ${actN(x.c,2)}${no?` · <span class="no">조건 미충족 ${no}</span>`:''}</div></td>
         <td>${x.op?`${esc(PARTS[x.op.i].n)}<div class="sub">${esc(fxTexts(partFx(PARTS[x.op.i],x.u)).join(' · '))}</div>`:'<span class="sub">–</span>'}</td>
         <td class="num${x.role==='A'?' best':''}">${fmt(x.v.A)}<div class="sub">${r.use?esc(r.use.w.n):''}</div></td><td class="num${x.role==='C'?' best':''}">${fmt(x.v.C)}${x.v.rC.first?'<div class="sub">선제 공격</div>':''}</td><td class="num${x.role==='S'?' best':''}">${x.v.n?fmt(x.v.S):'–'}${x.v.amp?`<div class="sub">약체 +${x.v.amp}%</div>`:''}</td><td class="num${x.role==='T'?' best':''}">${f1(x.v.rA.tough)}<div class="sub">${x.v.sd?`지원 방어 ${x.v.sd}${x.v.rA.shield?' · 실드':''}${x.v.csd?' · 반격 시 가능':''}`:''}</div></td><td class="num${x===d.bait?' no':''}">${fmt(x.v.rA.st.hp)}</td><td class="num">${fmt(x.v.init)}</td></tr>`}).join('')}</tbody></table></div>
@@ -816,6 +823,7 @@ function drawML(){const M=S.ml;if(!MLR||MLR.key!==mlKey())mlRun();const R=MLR,st
      <span class="lbl">대상</span><div class="seg" data-ml="pool"><button class="${M.pool==='all'?'on':''}" data-v="all">전체 데이터</button><button class="${M.pool==='own'?'on':''}" data-v="own">보유한 것만 ${ownCnt()?'':'(미입력)'}</button></div></div>
     <div class="row"><span class="lbl">메인 부스트</span>${chipsOf('main')}${tagSel('main','태그·시리즈')}<span class="seg" data-ml="pct">${[50,100].map(v=>`<button class="${M.pct===v?'on':''}" data-v="${v}">+${v}%</button>`).join('')}</span>
      <span class="lbl" style="margin-left:10px">서브 부스트</span>${chipsOf('sub')}${tagSel('sub','태그·시리즈')}</div>
+    <div class="row"><span class="lbl">중심</span>${(M.pin||[]).filter(id=>BY[id]).map(id=>`<button class="chip act" data-mlunpin="${id}">${esc(BY[id].n)}${(R.miss||[]).includes(id)?' (후보에 없음)':''} ✕</button>`).join('')}<input type="search" data-mlpin list="mlpinlist" placeholder="고정할 유닛 · 캐릭터" style="flex:0 1 240px;min-width:150px"><datalist id="mlpinlist">${mlPinList().map(x=>`<option value="${esc(x[0])}">`).join('')}</datalist></div>
     <div class="row"><span class="lbl">덱 유형</span><div class="seg" data-ml="style">${Object.entries(STYLES).map(([k,v])=>`<button class="${M.style===k?'on':''}" data-v="${k}" title="${v.d}">${v.l}</button>`).join('')}</div>
      <label class="ck" style="margin-left:auto"><input type="checkbox" data-sit ${S.opt.sit?'checked':''}>상황 조건 최대치</label><label class="ck"><input type="checkbox" data-act ${S.opt.act?'checked':''}>액티브 스킬 사용</label>${PARTS.length?`<label class="ck"><input type="checkbox" data-mlparts ${M.parts?'checked':''}>옵션 파츠 자동 장착</label>`:''}</div></div>
    ${R.own&&(R.nu<5||!R.nc)?`<div class="panel" style="margin-bottom:14px"><b>보유 입력이 부족합니다</b> <span class="sub">유닛 ${R.nu} · 캐릭터 ${R.nc} · 서포터 ${R.ns}</span> <button class="btn" data-tab="own">보유 탭 열기</button></div>`:''}
@@ -855,6 +863,7 @@ document.addEventListener('click',e=>{const t=e.target;let b;
   if(b=t.closest('[data-pown]')){const [i,d]=b.dataset.pown.split('|'),p=PARTS[+i];if(p){const n=Math.max(0,(S.own.p[p.n]||0)+ +d);if(n)S.own.p[p.n]=n;else delete S.own.p[p.n];OWNV++;save();drawParts()}return}
   if(b=t.closest('[data-ml] button')){const k=b.parentElement.dataset.ml;S.ml[k]=k==='pct'?+b.dataset.v:b.dataset.v;if(k==='terr'||k==='pct')S.ml.season='';save();return drawML()}
   if(b=t.closest('[data-mlrm]')){const [k,v]=b.dataset.mlrm.split('|');S.ml[k]=S.ml[k].filter(x=>x!==v);S.ml.season='';save();return drawML()}
+  if(b=t.closest('[data-mlunpin]')){S.ml.pin=(S.ml.pin||[]).filter(x=>x!==b.dataset.mlunpin);save();return drawML()}
   if(b=t.closest('[data-mluse]'))return mlUse(+b.dataset.mluse);
   if(b=t.closest('[data-theme]')){S.theme=document.documentElement.classList.contains('dark')?'light':'dark';save();return setTheme()}
   if(b=t.closest('[data-close]'))return $('dlg').close();
@@ -878,6 +887,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.matches('[data-ptonly]')){PT.only=t.checked;drawParts()}
   else if(t.matches('[data-mlseason]')){mlSeason(t.value);save();drawML()}
   else if(t.matches('[data-mladd]')){const k=t.dataset.mladd;if(t.value&&!S.ml[k].includes(t.value)){S.ml[k].push(t.value);S.ml.season='';if(k==='main')S.ml.pct=S.ml.main.every(x=>x==='SSR 이하'||x==='얼티밋')?100:S.ml.pct}save();drawML()}
+  else if(t.matches('[data-mlpin]')){const h=mlPinList().find(x=>x[0]===t.value.trim());if(h){const cur=(S.ml.pin||[]).filter(id=>BY[id]);if(cur.length>=5){toast('중심은 5개까지');return}if(!cur.includes(h[1])){S.ml.pin=[...cur,h[1]];save()}drawML()}}
   else if(t.matches('[data-mlparts]')){S.ml.parts=t.checked;save();drawML()}
   else if(t.matches('[data-own]')){S.opt.own=t.checked;save();refresh()}
   else if(t.matches('[data-mlb]')){S.opt.ml=t.checked;save();refresh()}
